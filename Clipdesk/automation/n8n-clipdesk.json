@@ -1,0 +1,438 @@
+{
+  "name": "Clipdesk \u00b7 source to ready MP4",
+  "nodes": [
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "project-settings",
+      "name": "Project settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "url",
+              "name": "video_url",
+              "value": "https://www.youtube.com/watch?v=YOUR_AUTHORISED_VIDEO",
+              "type": "string"
+            },
+            {
+              "id": "base",
+              "name": "base_url",
+              "value": "http://127.0.0.1:8765",
+              "type": "string"
+            },
+            {
+              "id": "started",
+              "name": "started",
+              "value": "={{ Date.now() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "import-footage",
+      "name": "Import footage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "method": "POST",
+        "url": "={{ $('Project settings').first().json.base_url + '/api/jobs' }}",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "media_url",
+              "value": "={{ $('Project settings').first().json.video_url }}"
+            },
+            {
+              "name": "rights",
+              "value": "true"
+            },
+            {
+              "name": "analysis",
+              "value": "ai"
+            },
+            {
+              "name": "count",
+              "value": "3"
+            },
+            {
+              "name": "length",
+              "value": "35"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wait-for-analysis",
+      "name": "Wait for analysis",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "check-analysis",
+      "name": "Check analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "url": "={{ $('Project settings').first().json.base_url + '/api/jobs/' + $('Import footage').first().json.id }}"
+      }
+    },
+    {
+      "id": "validate-analysis",
+      "name": "Validate analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if ($json.state === 'failed') throw new Error($json.error || 'Analysis failed'); if (Date.now() - $('Project settings').first().json.started > 5400000) throw new Error('Analysis exceeded 90 minutes'); return [{json: $json}];"
+      }
+    },
+    {
+      "id": "analysis-ready",
+      "name": "Analysis ready",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ready",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "render-first-clip",
+      "name": "Render first clip",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "method": "POST",
+        "url": "={{ $('Project settings').first().json.base_url + '/api/jobs/' + $json.id + '/exports' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({start:$json.clips[0].start,end:$json.clips[0].end,template:'studio',captions:$json.transcript,logo:false}) }}"
+      }
+    },
+    {
+      "id": "wait-for-render",
+      "name": "Wait for render",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "check-render",
+      "name": "Check render",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "url": "={{ $('Project settings').first().json.base_url + '/api/exports/' + $('Render first clip').first().json.id }}"
+      }
+    },
+    {
+      "id": "validate-render",
+      "name": "Validate render",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if ($json.state === 'failed') throw new Error($json.error || 'Rendering failed'); if (Date.now() - $('Project settings').first().json.started > 7200000) throw new Error('Workflow exceeded two hours'); return [{json:$json}];"
+      }
+    },
+    {
+      "id": "clip-ready",
+      "name": "Clip ready",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ready",
+              "leftValue": "={{ $json.state }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "download-mp4",
+      "name": "Download MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        },
+        "url": "={{ $('Project settings').first().json.base_url + '/api/exports/' + $json.id + '/video?download=true' }}"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Project settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Project settings": {
+      "main": [
+        [
+          {
+            "node": "Import footage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Import footage": {
+      "main": [
+        [
+          {
+            "node": "Wait for analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for analysis": {
+      "main": [
+        [
+          {
+            "node": "Check analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check analysis": {
+      "main": [
+        [
+          {
+            "node": "Validate analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate analysis": {
+      "main": [
+        [
+          {
+            "node": "Analysis ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis ready": {
+      "main": [
+        [
+          {
+            "node": "Render first clip",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render first clip": {
+      "main": [
+        [
+          {
+            "node": "Wait for render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for render": {
+      "main": [
+        [
+          {
+            "node": "Check render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check render": {
+      "main": [
+        [
+          {
+            "node": "Validate render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate render": {
+      "main": [
+        [
+          {
+            "node": "Clip ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clip ready": {
+      "main": [
+        [
+          {
+            "node": "Download MP4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

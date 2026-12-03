@@ -1,0 +1,26 @@
+{
+  "qwen": {
+    "name": "Qwen3.5 4B \u00b7 Q4",
+    "filename": "Qwen3.5-4B-Q4_K_M.gguf",
+    "size": 3032091584,
+    "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "license": "Apache-2.0",
+    "url": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
+  },
+  "vision": {
+    "name": "Qwen visual projector",
+    "filename": "mmproj-Qwen3.5-4B-Q8_0.gguf",
+    "size": 366894560,
+    "sha256": "5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654",
+    "license": "Apache-2.0",
+    "url": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/mmproj-Qwen3.5-4B-Q8_0.gguf"
+  },
+  "whisper": {
+    "name": "Whisper large-v3-turbo \u00b7 Q8",
+    "filename": "ggml-large-v3-turbo-q8_0.bin",
+    "size": 874188075,
+    "sha256": "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
+    "license": "MIT",
+    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q8_0.bin"
+  }
+}
