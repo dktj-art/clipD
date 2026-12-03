@@ -1,0 +1,40 @@
+name: Build Clipdesk for Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['Clipdesk/**', '.github/workflows/macos-build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: clipdesk-macos-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build application and DMG
+        working-directory: Clipdesk
+        run: bash scripts/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clipdesk-macOS-${{ matrix.arch }}
+          path: |
+            Clipdesk/dist/*.dmg
+            Clipdesk/dist/SHA256SUMS.txt
+            Clipdesk/dist/Clipdesk-third-party-sources.tar.gz
+          if-no-files-found: error
+          retention-days: 14
