@@ -8,7 +8,13 @@ fi
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt pyinstaller pillow
-brew install cmake ninja ffmpeg
+brew install cmake ninja ffmpeg-full
+export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"
+ffmpeg -hide_banner -filters > /tmp/clipdesk-ffmpeg-filters.txt
+if ! grep -q ' subtitles ' /tmp/clipdesk-ffmpeg-filters.txt; then
+  echo 'FFmpeg is missing the subtitle renderer.' >&2
+  exit 1
+fi
 mkdir -p build/engines bundle/bin
 if [[ ! -d build/engines/llama.cpp ]]; then
   git clone --depth 1 --branch v1.1.0 https://github.com/ggml-org/llama.cpp.git build/engines/llama.cpp
@@ -42,4 +48,6 @@ ln -sfn /Applications build/dmg/Applications
 hdiutil create -volname Clipdesk -srcfolder build/dmg -ov -format UDZO "dist/Clipdesk-2.0-$(uname -m).dmg"
 hdiutil verify "dist/Clipdesk-2.0-$(uname -m).dmg"
 shasum -a 256 dist/*.dmg > dist/SHA256SUMS.txt
+
+
 
