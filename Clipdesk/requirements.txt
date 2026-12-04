@@ -6,3 +6,4 @@ cryptography>=44,<49
 yt-dlp>=2026.1.1
 keyring>=25,<27
 pywebview>=6,<7
+certifi>=2024.8.30
