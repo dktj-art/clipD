@@ -1,6 +1,6 @@
 # Verification record
 
-Validated on 3 December 2026 in a Linux x86_64 workspace. Target Mac hardware was unavailable.
+Linux functional checks completed on 3 December 2026; the integration test passed again on 4 December. Native Apple Silicon and Intel packages passed the checks below on GitHub-hosted Mac runners on 4 December 2026.
 
 | Area | Result |
 | --- | --- |
@@ -23,11 +23,29 @@ Validated on 3 December 2026 in a Linux x86_64 workspace. Target Mac hardware wa
 | Whisper speech recognition | Produced timed SRT from the upstream JFK English audio sample |
 | Full AI pipeline | MP4 import → Whisper → Qwen clip and copy → sampled-frame description → auto-rendered captioned MP4 passed |
 
+## Native Mac distribution checks — 4 December 2026
+
+[Successful build run](https://github.com/dktj-art/clipD/actions/runs/47271307580), source commit `42a49f4bbc992dc7573010840a52f32c7a0db68a`.
+
+| Check | Apple Silicon / macOS 26 | Intel / macOS 15 |
+| --- | --- | --- |
+| Compile and bundle llama.cpp and whisper.cpp | Passed | Passed |
+| Execute bundled FFmpeg, ffprobe and AI engine binaries | Passed | Passed |
+| Start the packaged desktop application and authenticated API | Passed | Passed |
+| Import synthetic MP4 and English/Hindi SRT | Passed | Passed |
+| Render captioned vertical video with blur framing | Passed | Passed |
+| Byte-range playback and clip/source deletion | Passed | Passed |
+| Create DMG and validate using hdiutil | Passed | Passed |
+| Upload DMG, checksums and dependency sources | Passed | Passed |
+
+[Offline model pack job](https://github.com/dktj-art/clipD/actions/runs/47271697168) downloaded and SHA-256 verified all three pinned models, packaged four ZIPs and uploaded them with checksums and licences. These are unmodified pretrained weights.
+
+The native test uses preview analysis and imported subtitles; it does not load the multi-gigabyte AI models. Earlier full AI pipeline tests were performed on Linux.
+
 ## Remaining verification
 
-- Build and launch the app on an Apple Silicon Mac, including native dialogs, Keychain and bundled engine loading.
-- Run the included DMG workflow and validate the installer on a clean Mac. No DMG has been produced in this workspace.
-- Intel Mac build and launch.
+- First launch from a downloaded DMG on a clean end-user Mac, including Gatekeeper approval, native file dialogs and interactive Keychain prompts. CI starts the packaged executable directly.
+- Full native model inference, UI interaction and performance on the user’s M5 Pro.
 - Live Instagram, Facebook and YouTube publishing with authorised accounts.
 - YouTube source-link import against a real user-authorised source and its current access requirements.
 - n8n workflow execution in a user instance. The JSON is provided as a starter and requires Header Auth credentials.
