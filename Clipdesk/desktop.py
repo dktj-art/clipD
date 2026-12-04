@@ -12,6 +12,9 @@ from urllib.request import Request, urlopen
 
 
 def main():
+    import certifi
+    # A clean Mac has no Homebrew/Python certificate store. Bundle our own roots.
+    os.environ.setdefault('SSL_CERT_FILE', certifi.where())
     import webview
     directory = Path.home() / 'Library/Application Support/Clipdesk'
     directory.mkdir(parents=True, exist_ok=True)
