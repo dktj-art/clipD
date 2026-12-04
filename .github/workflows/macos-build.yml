@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['Clipdesk/**', '.github/workflows/macos-build.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: clipdesk-macos-${{ github.ref }}
   cancel-in-progress: false
@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-26
             arch: arm64
           - runner: macos-15-intel
             arch: x86_64
@@ -29,12 +29,38 @@ jobs:
       - name: Build application and DMG
         working-directory: Clipdesk
         run: bash scripts/build-macos.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Clipdesk-macOS-${{ matrix.arch }}
-          path: |
-            Clipdesk/dist/*.dmg
-            Clipdesk/dist/SHA256SUMS.txt
-            Clipdesk/dist/Clipdesk-third-party-sources.tar.gz
-          if-no-files-found: error
-          retention-days: 14
+      - name: Save verified installers to a draft release
+        working-directory: Clipdesk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="build-${GITHUB_SHA:0:12}"
+          mkdir -p dist/release
+          cp dist/*.dmg dist/release/
+          source="dist/release/Clipdesk-sources-${BUILD_ARCH}.tar.gz"
+          cp dist/Clipdesk-third-party-sources.tar.gz "$source"
+          if [ "$(stat -f%z "$source")" -gt 1900000000 ]; then
+            split -b 1500m "$source" "$source.part-"
+            rm "$source"
+          fi
+          (cd dist/release && shasum -a 256 *) > "dist/SHA256SUMS-${BUILD_ARCH}.txt"
+          cp "dist/SHA256SUMS-${BUILD_ARCH}.txt" dist/release/
+          cat > dist/release-notes.md <<'NOTES'
+          Clipdesk 2.0 Mac build, awaiting release review.
+
+          Download the arm64 DMG for Apple Silicon (M1 and later), or x86_64 for Intel. Open it and drag Clipdesk into Applications. No terminal setup is required.
+
+          Install the pretrained AI models from AI & connections on first launch (about 4.3 GB). Account publishing needs your own authorised credentials and has not been live-tested. This free build is ad-hoc signed and is not Apple-notarized.
+
+          Each uploaded DMG passed bundled-engine execution, native app startup, authenticated API, MP4/SRT import, English/Hindi caption rendering, video playback and deletion checks. The disk image also passed hdiutil verification.
+
+          Dependency sources and SHA-256 checksums are attached. If a source archive is split, concatenate the .part files in alphabetic order before extracting.
+          NOTES
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Clipdesk 2.0 Mac build" --notes-file dist/release-notes.md || gh release view "$tag" >/dev/null
+          fi
+          gh release upload "$tag" dist/release/* --clobber
