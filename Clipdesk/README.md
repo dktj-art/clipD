@@ -4,15 +4,15 @@ A desktop clipping studio for English and Hindi footage, designed for local AI o
 
 ## Delivery status
 
-This package contains the rebuilt application source and a macOS build workflow. The source has been exercised on Linux. A macOS `.app` and `.dmg` must be built and validated on a Mac runner before this can be called a finished Mac distribution. Account publishing requires your credentials and live verification.
+Standalone Apple Silicon and Intel DMGs are now available in the [Mac release](https://github.com/dktj-art/clipD/releases/tag/build-42a49f4bbc99). Both passed packaged-app startup, API, caption rendering, playback and deletion checks on 4 December 2026. The Apple Silicon build was tested on macOS 26; use macOS 26 or later. The Intel build was tested on macOS 15. See [VERIFICATION.md](VERIFICATION.md) for scope and remaining account-level checks.
 
 The models are pretrained Qwen3.5-4B Q4, its Q8 visual projector, and Whisper large-v3-turbo Q8. They have not received custom fine-tuning. The application supplies campaign instructions and validates AI timestamps. Editorial scores are the model’s judgments and do not predict views or income.
 
-## Desktop installation after building
+## Desktop installation
 
 1. Download the DMG matching your computer. Apple Silicon Macs use `arm64`. Intel Macs use `x86_64`.
 2. Open the DMG and drag Clipdesk into Applications.
-3. Open Clipdesk. Under **AI & connections**, download the models, or use **Import model folder** with the supplied offline model files.
+3. Open Clipdesk. Under **AI & connections**, download the models, or use **Import model folder** with previously downloaded offline model files.
 4. Import footage, choose English, Hindi or auto-detect, and select Local AI analysis.
 5. Review the suggestions, adjust the cut and caption style, then render your MP4.
 
@@ -22,15 +22,15 @@ The free build uses ad-hoc signing and has not been Apple-notarized. macOS may r
 
 ## Build the DMG on GitHub
 
-Put this folder’s contents at the repository root, including `.github/workflows/macos-build.yml`. In GitHub Actions, run **Build Clipdesk for Mac**. It compiles the two AI engines, packages Python and the UI, bundles FFmpeg, checks the packaged executables, and creates architecture-specific DMGs as workflow artifacts. Download those artifacts and attach the DMGs to a GitHub release when ready.
+Keep the app inside `Clipdesk/` and workflows at repository-root `.github/workflows/`. In GitHub Actions, run **Build Clipdesk for Mac**. It compiles the AI engines, bundles Python, fonts and FFmpeg with subtitle support, then tests the packaged application. Passing builds produce verified DMGs and upload them, checksums and dependency sources to a draft release. Review both architecture results before publishing.
 
-This workflow does not publish the repository or a release. Runner availability and billing depend on your GitHub account and repository settings. Check your allowance before running it. Model files are intentionally external to keep the app download manageable and individual release files below GitHub’s size limit.
+The workflows use standard runners in this public repository and upload files directly to Releases, avoiding Actions artifact storage. They create drafts, which require release review before publication. Model files remain separate to keep the app download manageable and each release asset below GitHub’s size limit.
 
-For a Mac developer, `bash scripts/build-macos.sh` runs the same build locally. Building requires Homebrew, Python 3.12 and the Xcode command-line tools. These are build dependencies. The generated application bundles its runtime dependencies for end users.
+For a Mac developer, run `cd Clipdesk` first; `bash scripts/build-macos.sh` runs the same build locally. Building requires Homebrew, Python 3.12 and the Xcode command-line tools. These are build dependencies. The generated application bundles its runtime dependencies for end users.
 
 ## Offline model files
 
-The separately supplied model packs contain exact upstream weights listed in `models.json`, with pinned revisions, byte counts and SHA-256 digests. Use **Import model packs** in the desktop app and select all three ZIP files together. Clipdesk reads the files directly and verifies them. You can also extract all packs into one folder, preserving the `models` subfolder, and select that subfolder with **Import folder**.
+[Download the four offline model ZIPs](https://github.com/dktj-art/clipD/releases/tag/models-45dce0e1f57b). They contain exact upstream weights listed in `models.json`, with pinned revisions, byte counts and SHA-256 digests. Use **Import model packs** in the desktop app and select all four ZIP files together. Clipdesk reads the files directly and verifies them. You can also extract all packs into one folder, preserving the `models` subfolder, and select that subfolder with **Import folder**.
 
 The main Qwen file may be split into `.part1` and `.part2` to fit release-asset limits. Clipdesk joins and verifies those pieces automatically during import. Whisper and the visual projector are complete files. Installation rejects an unexpected checksum. No training is performed during installation.
 
