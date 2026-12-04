@@ -1,0 +1,40 @@
+name: Prepare offline AI models
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/model-packs.yml', 'Clipdesk/models.json', 'Clipdesk/scripts/package-models.py']
+permissions:
+  contents: write
+concurrency:
+  group: clipdesk-model-packs
+  cancel-in-progress: false
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download and verify pretrained models
+        run: python Clipdesk/scripts/package-models.py
+      - name: Save model packs to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="models-${GITHUB_SHA:0:12}"
+          cat > /tmp/clipdesk-model-notes.md <<'NOTES'
+          Pinned, SHA-256 verified pretrained weights for Clipdesk. No custom training or fine-tuning has been performed.
+
+          Download all four ZIP files. In the Clipdesk desktop app, open AI & connections, choose Import model packs, and select all four ZIPs together. The app joins the two Qwen pieces and verifies every model automatically.
+
+          Models: Qwen3.5-4B Q4_K_M, Qwen Q8 visual projector, and Whisper large-v3-turbo Q8. Total model data is approximately 4.3 GB. Licence files and the pinned source manifest are included.
+
+          These packs are optional: the app can download the same verified weights directly from their upstream sources.
+          NOTES
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Clipdesk offline AI models" --notes-file /tmp/clipdesk-model-notes.md
+          gh release upload "$tag" Clipdesk/dist/model-packs/*
