@@ -1,4 +1,4 @@
-"""Collect the Homebrew formula metadata and upstream source archives for a release."""
+"""Collect Homebrew metadata and source archives for a release."""
 import importlib.metadata
 import json
 import shutil
@@ -9,15 +9,20 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 out=root/'build/third-party-sources'
 out.mkdir(parents=True,exist_ok=True)
-packages=['ffmpeg']+subprocess.check_output(['brew','deps','--formula','ffmpeg'],text=True).split()
+packages=['ffmpeg-full']+subprocess.check_output(['brew','deps','--formula','ffmpeg-full'],text=True).split()
 metadata=json.loads(subprocess.check_output(['brew','info','--json=v2',*packages],text=True))
 (out/'homebrew-packages.json').write_text(json.dumps(metadata,indent=2))
 for name in packages:
     subprocess.run(['brew','fetch','--build-from-source',name],check=True)
     cached=Path(subprocess.check_output(['brew','--cache','--build-from-source',name],text=True).strip())
-    if not cached.is_file():
+    if cached.is_dir():
+        # VCS formulae such as x264 are cached as Git checkouts.
+        subprocess.run(['git','-C',str(cached),'archive','--format=tar.gz',
+                        '--output='+str(out/(name.replace('/','-')+'-source.tar.gz')),'HEAD'],check=True)
+    elif cached.is_file():
+        shutil.copy2(cached,out/(name.replace('/','-')+'-'+cached.name))
+    else:
         raise RuntimeError('Source archive missing for '+name)
-    shutil.copy2(cached,out/(name+'-'+cached.name))
 for name in ('llama.cpp','whisper.cpp'):
     subprocess.run(['git','-C',str(root/'build/engines'/name),'archive','--format=tar',f'--output={out/name}.tar','HEAD'],check=True)
 subprocess.run(['python','-m','pip','freeze'],stdout=(out/'python-packages.txt').open('w'),check=True)
