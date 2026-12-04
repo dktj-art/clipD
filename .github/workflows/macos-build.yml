@@ -28,6 +28,8 @@ jobs:
           python-version: '3.12'
       - name: Build application and DMG
         working-directory: Clipdesk
+        env:
+          CLIPDESK_SMOKE_AI: ${{ matrix.arch == 'arm64' && '1' || '0' }}
         run: bash scripts/build-macos.sh
       - name: Save verified installers to a draft release
         working-directory: Clipdesk
