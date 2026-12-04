@@ -18,7 +18,7 @@ for name in ('ffmpeg','ffprobe','whisper-cli','llama-server'):
     subprocess.run([str(matches[0]),flag],check=True,stdout=subprocess.DEVNULL,timeout=30)
 print('Bundled engines passed executable checks.')
 
-# The runner is disposable. No model downloads or platform publishing occur.
+# The runner is disposable. Optional AI acceptance downloads models; no publishing occurs.
 with socket.socket() as probe:
     probe.bind(('127.0.0.1', 0))
     port=probe.getsockname()[1]
@@ -83,6 +83,44 @@ try:
         api('/api/exports/'+clip_id,method='DELETE')
         api('/api/jobs/'+job_id,method='DELETE')
     print('PASS: native app startup, authenticated API, MP4/SRT import, caption render, playback and deletion.')
+    if os.getenv('CLIPDESK_SMOKE_AI') == '1':
+        print('Installing verified models through the packaged app...', flush=True)
+        for name in ('qwen', 'vision', 'whisper'):
+            api('/api/models/' + name + '/install', method='POST')
+        deadline=time.monotonic()+1200
+        while time.monotonic()<deadline:
+            models=api('/api/state')['models']
+            failed=[m for m in models if m.get('state') == 'failed']
+            if failed: raise RuntimeError(str(failed))
+            if all(m['installed'] for m in models): break
+            time.sleep(3)
+        else: raise TimeoutError('Model installation did not finish')
+        print('PASS: packaged HTTPS model downloads and checksums.', flush=True)
+        with tempfile.TemporaryDirectory(prefix='clipdesk-ai-test-') as tmp:
+            speech=Path(tmp)/'speech.wav'
+            with urlopen('https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav', timeout=60) as response:
+                speech.write_bytes(response.read())
+            fixture=Path(tmp)/'speech.mp4'
+            subprocess.run([str(ffmpeg),'-v','error','-y','-f','lavfi','-i',
+                            'color=c=blue:s=320x180:r=24','-i',str(speech),'-shortest',
+                            '-c:v','libx264','-c:a','aac',str(fixture)],check=True,timeout=60)
+            parts=[]
+            for key,value in {'rights':'true','analysis':'ai','language':'en','count':'1','length':'12'}.items():
+                field(key,value.encode())
+            field('video',fixture.read_bytes(),'speech.mp4')
+            body=b''.join(parts)+('--'+boundary+'--').encode()+bytes((13,10))
+            job=api('/api/jobs',body,content_type='multipart/form-data; boundary='+boundary)
+            job=poll('/api/jobs/'+job['id'],timeout=1800)
+            assert job['transcript'] and job['clips'], 'AI did not produce timed clips'
+            selected=job['clips'][0]
+            assert selected['title'] and selected['description'] and selected['keywords'], 'Post copy is incomplete'
+            assert selected.get('visual_note'), 'Visual context is missing'
+            clip=api('/api/jobs/'+job['id']+'/exports',{'start':selected['start'],
+                     'end':selected['end'],'template':'preset-clean','framing':'blur','captions':True})
+            poll('/api/exports/'+clip['id'],timeout=300)
+            api('/api/exports/'+clip['id'],method='DELETE')
+            api('/api/jobs/'+job['id'],method='DELETE')
+        print('PASS: packaged Whisper transcription, Qwen clip/copy generation, visual context and captioned export.', flush=True)
 finally:
     process.terminate()
     try: process.wait(timeout=15)
