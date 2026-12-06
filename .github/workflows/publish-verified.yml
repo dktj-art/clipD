@@ -1,5 +1,8 @@
 name: Publish verified Clipdesk installers
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-verified.yml']
   workflow_run:
     workflows: ["Build Clipdesk for Mac"]
     types: [completed]
@@ -8,7 +11,7 @@ permissions:
   actions: read
 jobs:
   publish:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    if: github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Verify both installers and publish
@@ -20,6 +23,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [ -z "$BUILD_SHA" ]; then
+            gh api "repos/$GH_REPO/actions/workflows/macos-build.yml/runs?status=success&branch=main&event=push&per_page=1" > successful-build.json
+            BUILD_SHA=$(python -c "import json; print(json.load(open('successful-build.json'))['workflow_runs'][0]['head_sha'])")
+            RUN_URL=$(python -c "import json; print(json.load(open('successful-build.json'))['workflow_runs'][0]['html_url'])")
+          fi
           tag="build-${BUILD_SHA:0:12}"
           gh release view "$tag" --json assets > release.json
           python - <<'PY'
@@ -32,7 +40,7 @@ jobs:
           gh release download "$tag" --dir verify --pattern '*.dmg' --pattern 'SHA256SUMS-*.txt'
           cd verify
           for sums in SHA256SUMS-*.txt; do
-            awk '/\\.dmg$/ {print}' "$sums" | sha256sum --check --strict
+            grep -F '.dmg' "$sums" | sha256sum --check --strict
           done
           cd ..
           cat > notes.md <<'NOTES'
