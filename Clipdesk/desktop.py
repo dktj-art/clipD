@@ -24,7 +24,7 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        webview.create_window('Clipdesk', html='<h2>Clipdesk is already open</h2><p>Switch to the existing Clipdesk window.</p>', width=450, height=200)
+        webview.create_window('Clipdesk', html='<h2>Clipdesk is already open</h2><p>Quit the existing Clipdesk completely with Command-Q, then open the updated app from Applications.</p>', width=450, height=200)
         webview.start()
         return
     try:
@@ -61,7 +61,8 @@ def main():
 
         webview.create_window('Clipdesk',f'http://127.0.0.1:{port}/?token='+app.TOKEN, js_api=DesktopBridge(),
             width=1380,height=900,min_size=(900,650),background_color='#0d1017')
-        webview.start(private_mode=False, storage_path=str(directory/'webview'))
+        # Each launch gets fresh browser assets; projects, credentials and models stay in Application Support.
+        webview.start(private_mode=True)
         server.should_exit=True
         app.ENGINE.stop()
         thread.join(timeout=3)

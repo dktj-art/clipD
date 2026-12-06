@@ -1,4 +1,5 @@
 import collections
+import hashlib
 import secrets
 import sys
 import math
@@ -22,7 +23,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response, RedirectResponse
+from fastapi.responses import FileResponse, Response, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from security import Vault, api_token
 from ai_runtime import AIEngine, rank_clips
@@ -32,6 +33,7 @@ from pydantic import BaseModel, Field
 import platforms
 
 ROOT = Path(__file__).resolve().parent
+UI_BUILD = hashlib.sha256(b''.join((ROOT/'static'/name).read_bytes() for name in ('index.html','app.js','style.css'))).hexdigest()[:12]
 DEFAULT_DATA = Path.home() / 'Library/Application Support/Clipdesk' if sys.platform == 'darwin' else ROOT / 'data'
 DATA = Path(os.getenv("CLIPDESK_DATA", DEFAULT_DATA)).resolve()
 DATA.mkdir(parents=True, exist_ok=True)
@@ -372,6 +374,10 @@ async def local_only(request: Request, call_next):
         if not secrets.compare_digest(supplied, TOKEN) and not secrets.compare_digest(cookie, TOKEN):
             return Response('Authentication required', 401, media_type='text/plain')
     response = await call_next(request)
+    if request.url.path in ('/','/app.js','/style.css','/api-explorer.js','/docs') or request.url.path.startswith('/api'):
+        response.headers['Cache-Control']='no-store, max-age=0'
+        response.headers['Pragma']='no-cache'
+        response.headers['Expires']='0'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['Referrer-Policy'] = 'no-referrer'
@@ -385,7 +391,10 @@ def home(token: str = ''):
         response = RedirectResponse('/', status_code=303)
         response.set_cookie('clipdesk_session', TOKEN, httponly=True, samesite='strict')
         return response
-    return FileResponse(ROOT/"static/index.html")
+    html=(ROOT/'static/index.html').read_text()
+    html=html.replace('/style.css',f'/style.css?v={UI_BUILD}').replace('/app.js',f'/app.js?v={UI_BUILD}')
+    html=html.replace('Clipdesk 2.0 · Local AI studio',f'Clipdesk · UI {UI_BUILD}')
+    return HTMLResponse(html)
 
 
 @app.get("/docs",include_in_schema=False)
@@ -411,7 +420,7 @@ def css():
 @app.get("/api/state")
 def state():
     return {kind+"s":all_items(kind) for kind in ("job","template","export","post","campaign")} | {
-        "settings":get("settings","local"), "models":ENGINE.status(), "caption_styles":CAPTIONS, "layouts":LAYOUTS,
+        "ui_build":UI_BUILD, "settings":get("settings","local"), "models":ENGINE.status(), "caption_styles":CAPTIONS, "layouts":LAYOUTS,
         "checks":{"ffmpeg":bool(shutil.which("ffmpeg") and shutil.which("ffprobe")), "whisper":bool(os.getenv("WHISPER_MODEL") or ENGINE.installed("whisper")), "llama":bool(shutil.which("llama-server")), "qwen":ENGINE.installed("qwen"), "live":platforms.connections()},
     }
 

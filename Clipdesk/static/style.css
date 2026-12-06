@@ -15,3 +15,5 @@ label{color:var(--ink)}.dropzone,.suggestion,.campaign-card{background:var(--pan
 .connection-card,.layout-pills span{background:var(--panel);color:var(--ink);border:1px solid var(--line)}.review-check{padding:12px;border-bottom:1px solid var(--line)}.review-check strong{color:var(--mint)}.review-check.failed strong{color:var(--red)}.batch-option{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:8px}.batch-option input{width:18px}.review-video{width:100%;max-height:55vh;background:#000;border-radius:12px}button,a,label{overflow-wrap:anywhere}.notice-box{white-space:normal;overflow-wrap:anywhere}.content,.panel,.connection-card{min-width:0}
 
 .connection{background:var(--panel);color:var(--ink)}.connection h3,.layout-pills span{color:var(--ink)}
+
+.sidebar{overflow-y:auto;overscroll-behavior:contain}.sidebar nav{flex-shrink:0}.sidebar-bottom{flex-shrink:0}

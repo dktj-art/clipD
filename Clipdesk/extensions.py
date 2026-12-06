@@ -97,7 +97,7 @@ def install_routes(core):
 
     @app.get('/api/health')
     def health():
-        return {'status':'ok', 'version':'2.0.0', 'ffmpeg':bool(shutil.which('ffmpeg')),
+        return {'status':'ok', 'version':'2.0.1', 'ui_build':core.UI_BUILD, 'ffmpeg':bool(shutil.which('ffmpeg')),
                 'whisper':bool(shutil.which('whisper-cli')), 'llama':bool(shutil.which('llama-server'))}
 
     @app.post('/api/campaigns', status_code=201)

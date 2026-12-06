@@ -27,6 +27,17 @@ def test_workflow():
         assert client.get('/api/state').status_code==401
         client.headers['Authorization']='Bearer '+app.TOKEN
         assert client.get('/api/state').status_code==200
+        html=client.get('/')
+        assert html.headers['cache-control']=='no-store, max-age=0'
+        assert '/app.js?v='+app.UI_BUILD in html.text
+        assert '/style.css?v='+app.UI_BUILD in html.text
+        assert 'UI '+app.UI_BUILD in html.text
+        for asset in ['/app.js','/style.css']:
+            response=client.get(asset)
+            assert response.status_code==200
+            assert response.headers['cache-control']=='no-store, max-age=0'
+            assert client.get(asset,headers={'If-None-Match':response.headers.get('etag','old')}).status_code==200
+        assert client.get('/api/health').json()['ui_build']==app.UI_BUILD
         assert client.get('/api/state').headers['x-content-type-options']=='nosniff'
         assert "frame-ancestors 'none'" in client.get('/api/state').headers['content-security-policy']
         assert client.get('/api/state',headers={'Origin':'https://other.example'}).status_code==403

@@ -55,7 +55,20 @@ try:
             break
         except (OSError,ValueError): time.sleep(1)
     else: raise RuntimeError('Packaged app did not start its service')
-    api('/api/state')
+    state=api('/api/state')
+    assert state['ui_build']==api('/api/health')['ui_build']
+    with urlopen(base+'/',timeout=30) as response:
+        html=response.read().decode()
+        assert response.headers['Cache-Control']=='no-store, max-age=0'
+        assert '/app.js?v='+state['ui_build'] in html
+        assert '/style.css?v='+state['ui_build'] in html
+        assert 'href="#ready"' in html
+    with urlopen(base+'/app.js?v='+state['ui_build'],timeout=30) as response:
+        js=response.read().decode()
+        assert response.headers['Cache-Control']=='no-store, max-age=0'
+        assert 'function analytics()' in js and 'function readyReview(' in js
+        assert '/thumbnail' in js and 'function hookLab(' in js
+    print('PASS: versioned UI assets, no-cache policy, Analytics, thumbnails and review entry points bundled.')
     with tempfile.TemporaryDirectory(prefix='clipdesk-bundle-test-') as tmp:
         fixture=Path(tmp)/'sample.mp4'
         ffmpeg=next(bundle.rglob('ffmpeg'))
