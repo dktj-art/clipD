@@ -26,7 +26,7 @@ from fastapi.responses import FileResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from security import Vault, api_token
 from ai_runtime import AIEngine, rank_clips
-from presets import CAPTIONS, LAYOUTS, seeded_templates, video_filter, subtitle_filter
+from presets import CAPTIONS, LAYOUTS, seeded_templates, video_filter, subtitle_filter, animated_ass
 from pydantic import BaseModel, Field
 
 import platforms
@@ -44,7 +44,7 @@ if BUNDLE.exists():
     os.environ['PATH'] = str(BUNDLE / 'bin') + os.pathsep + os.environ.get('PATH', '')
 platforms.configure(VAULT.read())
 ZONE = ZoneInfo("Asia/Kolkata")
-DEFAULT = dict(name="Studio", color="#FFFFFF", framing="fit", position="right", captions=True, logo=False)
+DEFAULT = dict(name="Studio", color="#FFFFFF", framing="fill", position="right", captions=True, logo=False)
 STOP = set("this that with from have your just will they what when some about into were there then than them here very would could should make more which their because really also only been like".split())
 
 
@@ -218,6 +218,9 @@ class Export(BaseModel):
     end: float = Field(gt=0, allow_inf_nan=False)
     template: str = "studio"
     captions: bool = True
+    crop_x: float = Field(default=0.5,ge=0,le=1,allow_inf_nan=False)
+    effect: str = Field(default="none",pattern=r"^(none|vivid)$")
+    animation: bool = True
     logo: bool = False
 
 
@@ -233,7 +236,9 @@ def render(item):
     try:
         start, end = item["start"], item["end"]
         args = ["ffmpeg","-y","-v","error","-ss",str(start),"-i","input.mp4"]
-        frame = video_filter(p['framing'])
+        frame = video_filter(p['framing'],p.get('crop_x',0.5))
+        if p.get('effect')=='vivid':
+            frame += ',eq=contrast=1.04:saturation=1.08'
         if p["captions"]:
             rows = [(max(0,a-start), min(end,b)-start,t) for a,b,t in transcript(folder/"transcript.srt") if a<end and b>start]
             if not rows:
@@ -242,7 +247,11 @@ def render(item):
             fonts = folder/'fonts'
             if not fonts.exists():
                 shutil.copytree(ROOT/'assets/fonts', fonts)
-            frame += subtitle_filter(p, out)
+            if p.get('animation', True):
+                (folder/f'{out}.ass').write_text(animated_ass(rows,p), encoding='utf-8')
+                frame += f",subtitles={out}.ass:fontsdir=fonts"
+            else:
+                frame += subtitle_filter(p, out)
         graph = frame + '[base]'
         output = "[base]"
         if p["logo"]:
@@ -356,7 +365,12 @@ async def local_only(request: Request, call_next):
         cookie = request.cookies.get('clipdesk_session', '')
         if not secrets.compare_digest(supplied, TOKEN) and not secrets.compare_digest(cookie, TOKEN):
             return Response('Authentication required', 401, media_type='text/plain')
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    return response
 
 
 @app.get("/",include_in_schema=False)
@@ -445,10 +459,10 @@ def fetch_media(url, target):
 @app.post("/api/jobs",status_code=202)
 def upload(video: UploadFile|None=File(None), subtitles: UploadFile|None=File(None),
            media_url: str=Form(""), auto: str=Form("off"), template: str=Form("studio"),
-           destinations: str=Form("YouTube"), language: str=Form("auto"), analysis: str=Form("preview"), brief: str=Form(""), campaign_id: str=Form(""),
+           destinations: str=Form("YouTube"), language: str=Form("auto"), output_language: str=Form("en"), analysis: str=Form("preview"), brief: str=Form(""), campaign_id: str=Form(""),
            source: str=Form(""), credit: str=Form(""), tags: str=Form(""), campaign: str=Form(""),
            rights: bool=Form(False), count: int=Form(3,ge=1,le=10), length: int=Form(35,ge=8,le=90)):
-    if language not in ('auto', 'en', 'hi') or analysis not in ('ai', 'preview'):
+    if output_language not in ('en','hi') or language not in ('auto', 'en', 'hi') or analysis not in ('ai', 'preview'):
         raise HTTPException(422, 'Choose a supported language and analysis mode')
     if campaign_id:
         selected_campaign = get('campaign', campaign_id)
@@ -476,7 +490,7 @@ def upload(video: UploadFile|None=File(None), subtitles: UploadFile|None=File(No
         if subtitles and subtitles.filename:
             copy_upload(subtitles,folder/"transcript.srt",5*1024**2)
         job = dict(id=ident,title=Path(video.filename if video and video.filename else urlsplit(media_url).path or "Untitled").stem or "Untitled",
-                   language=language,analysis=analysis,brief=brief[:10000],campaign_id=campaign_id,
+                   language=language,output_language=output_language,analysis=analysis,brief=brief[:10000],campaign_id=campaign_id,
                    source=source, credit=credit,media_url=media_url,auto=auto,template=template,platforms=targets,
                    tags=tags,campaign=campaign,count=count,length=length,state="queued",clips=[])
         put("job",job)
@@ -495,6 +509,19 @@ def job_status(ident: str):
 def source_video(ident: str):
     job = get("job",ident)
     return FileResponse(DATA/job["id"]/"input.mp4", media_type="video/mp4")
+
+
+@app.get('/api/jobs/{ident}/thumbnail')
+def thumbnail(ident: str):
+    job=get('job',ident)
+    folder=DATA/job['id']
+    target=folder/'thumbnail.jpg'
+    if not target.exists():
+        if not (folder/'input.mp4').exists():
+            raise HTTPException(404,'Video not ready')
+        with LOCK:
+            run(['ffmpeg','-y','-v','error','-i','input.mp4','-frames:v','1','-vf','scale=360:-2','thumbnail.jpg'],folder,30)
+    return FileResponse(target,media_type='image/jpeg')
 
 
 @app.post("/api/templates", status_code=201)
@@ -535,7 +562,7 @@ def save_export(ident: str, body: Export, automation=None):
     if job["state"]!="ready" or not body.start < body.end <= job["duration"] or body.end-body.start>180:
         raise HTTPException(422,"Use a valid cut of up to 180 seconds")
     style = get("template",body.template)
-    style.update(captions=body.captions,logo=body.logo)
+    style.update(captions=body.captions,logo=body.logo,animation=body.animation,crop_x=body.crop_x,effect=body.effect)
     if body.framing:
         style['framing'] = body.framing
     logo = get("settings","local").get("logo_file")
@@ -651,7 +678,11 @@ def queue_post(body: Post):
 
 class Outcome(BaseModel):
     views: int|None = Field(default=None,ge=0)
-    payout: float|None = Field(default=None,ge=0)
+    payout: float|None = Field(default=None,ge=0,allow_inf_nan=False)
+    likes: int|None = Field(default=None,ge=0)
+    comments: int|None = Field(default=None,ge=0)
+    shares: int|None = Field(default=None,ge=0)
+    saves: int|None = Field(default=None,ge=0)
     url: str = ""
     submission: str = Field(default="",max_length=60)
 
@@ -663,6 +694,9 @@ def outcome(ident: str, body: Outcome):
     with LOCK:
         item=get("post",ident)
         item.update(body.model_dump())
+        history=item.get('outcome_history',[])
+        history.append(dict(recorded_at=datetime.now(ZONE).isoformat(),**body.model_dump()))
+        item['outcome_history']=history[-365:]
         put("post",item)
     return item
 

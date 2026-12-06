@@ -60,7 +60,7 @@ def main():
                 return {'imported': app.ENGINE.import_folder(selected[0])}
 
         webview.create_window('Clipdesk',f'http://127.0.0.1:{port}/?token='+app.TOKEN, js_api=DesktopBridge(),
-            width=1380,height=900,min_size=(900,650),background_color='#f5f6f2')
+            width=1380,height=900,min_size=(900,650),background_color='#0d1017')
         webview.start(private_mode=False, storage_path=str(directory/'webview'))
         server.should_exit=True
         app.ENGINE.stop()

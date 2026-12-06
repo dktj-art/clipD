@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -281,7 +282,10 @@ def rank_clips(engine, rows, job, duration, progress):
         prompt = (f'Pick up to {min(3,job["count"])} of the candidate video clips below. '
                   'Choose clear, useful, self-contained stories with strong openings. Select non-overlapping candidates covering distinct moments. '
                   'Refer to a candidate ONLY by its candidate_id. Do not create timestamps or new candidates. '
-                  f'Write in the source language unless a language is specified: {job.get("language","auto")}. '
+                  f'Output language: {"Hindi in Devanagari" if job.get("output_language",job.get("language"))=="hi" else "English"}. '
+                  'Never write Arabic or translate to an unrequested language. '
+                  'Write a natural, specific short-form hook title and concise post caption grounded only in this candidate. '
+                  'Avoid generic summaries, invented stakes, unsupported claims and repetitive hashtags. '
                   'Return {"clips":[{"candidate_id":"0","title":"...","description":"...",'
                   '"keywords":["..."],"reason":"...","score":80,"caption_style":"clean"}]}. '
                   'The editorial score from 0 to 100 describes clarity, hook, completeness and campaign relevance. '
@@ -290,6 +294,13 @@ def rank_clips(engine, rows, job, duration, progress):
                   + '\nCampaign context: '+job.get('brief','')[:2500]
                   + '\nCandidates: '+json.dumps(batch,ensure_ascii=False))
         result=engine.complete(prompt)
+        def wrong_language(value):
+            text=json.dumps(value,ensure_ascii=False)
+            return bool(re.search(r'[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]',text))
+        if wrong_language(result):
+            result=engine.complete(prompt+'\nYour previous response used an unrequested script. Return all metadata in '+('Hindi Devanagari.' if job.get('output_language',job.get('language'))=='hi' else 'English only.'))
+        if wrong_language(result):
+            raise ValueError('AI returned an unrequested language twice. Retry with English or Hindi selected.')
         for proposed in result.get('clips',[]):
             try:
                 chosen=lookup[str(proposed['candidate_id'])]

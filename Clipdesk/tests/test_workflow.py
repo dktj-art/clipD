@@ -27,6 +27,8 @@ def test_workflow():
         assert client.get('/api/state').status_code==401
         client.headers['Authorization']='Bearer '+app.TOKEN
         assert client.get('/api/state').status_code==200
+        assert client.get('/api/state').headers['x-content-type-options']=='nosniff'
+        assert "frame-ancestors 'none'" in client.get('/api/state').headers['content-security-policy']
         assert client.get('/api/state',headers={'Origin':'https://other.example'}).status_code==403
         assert client.get('/api/state',headers={'Host':'attacker.example'}).status_code==403
         assert '/api/connections/{ident}' in client.get('/openapi.json').json()['paths']
@@ -41,6 +43,7 @@ def test_workflow():
         assert job['campaign']=='Test campaign'
         assert client.put(f'/api/jobs/{job["id"]}/transcript',json={'srt':'bad'}).status_code==422
         assert client.get(f'/api/jobs/{job["id"]}/transcript').json()['srt']==srt
+        assert client.get(f'/api/jobs/{job["id"]}/thumbnail').headers['content-type']=='image/jpeg'
         export=client.post(f'/api/jobs/{job["id"]}/exports',json={'start':0,'end':9,'template':'preset-hindi','framing':'blur','captions':True}).json()
         clip=wait(client,'exports',lambda e:e['id']==export['id'] and e['state'] in ('ready','failed'))
         assert clip['state']=='ready',clip
@@ -61,6 +64,10 @@ def test_workflow():
         assert app.VAULT.read()['instagram']['fields']['IG_ACCESS_TOKEN']=='example-secret'
         post=client.post('/api/posts',json={'export':clip['id'],'platform':'Facebook','title':'Test','description':'Story','keywords':'story','mode':'simulation'})
         assert post.status_code==201,post.text
+        result=client.put('/api/posts/'+post.json()['id']+'/outcome',json={'views':1000,'likes':20,'comments':2,'shares':3,'saves':4,'payout':10})
+        assert result.status_code==200,result.text
+        assert result.json()['outcome_history'][0]['views']==1000
+        assert client.put('/api/posts/'+post.json()['id']+'/outcome',json={'likes':-1}).status_code==422
         assert client.delete(f'/api/exports/{clip["id"]}').status_code==409
         assert client.delete('/api/posts/'+post.json()['id']).status_code==200
         assert client.delete(f'/api/exports/{clip["id"]}').status_code==200
