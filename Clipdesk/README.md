@@ -4,7 +4,7 @@ A desktop clipping studio for English and Hindi footage, designed for local AI o
 
 ## Delivery status
 
-Standalone Apple Silicon and Intel DMGs are now available in the [Mac release](https://github.com/dktj-art/clipD/releases/tag/build-42a49f4bbc99). Both passed packaged-app startup, API, caption rendering, playback and deletion checks on 4 December 2026. The Apple Silicon build was tested on macOS 26; use macOS 26 or later. The Intel build was tested on macOS 15. See [VERIFICATION.md](VERIFICATION.md) for scope and remaining account-level checks.
+Standalone Apple Silicon and Intel DMGs are now available in the [Mac release](https://github.com/dktj-art/clipD/releases/tag/build-06d4ca4b58dd). Both passed packaged-app startup, API, caption rendering, playback and deletion checks. On 5 December 2026, the Apple Silicon packaged app also passed actual model downloads, Whisper transcription, Qwen clip/copy generation, visual context and captioned AI export. The Apple Silicon build was tested on macOS 26; use macOS 26 or later. The Intel build was tested on macOS 15. See [VERIFICATION.md](VERIFICATION.md) for scope and remaining account-level checks.
 
 The models are pretrained Qwen3.5-4B Q4, its Q8 visual projector, and Whisper large-v3-turbo Q8. They have not received custom fine-tuning. The application supplies campaign instructions and validates AI timestamps. Editorial scores are the model’s judgments and do not predict views or income.
 
@@ -12,7 +12,7 @@ The models are pretrained Qwen3.5-4B Q4, its Q8 visual projector, and Whisper la
 
 1. Download the DMG matching your computer. Apple Silicon Macs use `arm64`. Intel Macs use `x86_64`.
 2. Open the DMG and drag Clipdesk into Applications.
-3. Open Clipdesk. Under **AI & connections**, download the models, or use **Import model folder** with previously downloaded offline model files.
+3. Open Clipdesk. Under **AI & connections**, download the models, or choose **Import model packs** and select all four offline model ZIPs together.
 4. Import footage, choose English, Hindi or auto-detect, and select Local AI analysis.
 5. Review the suggestions, adjust the cut and caption style, then render your MP4.
 
@@ -65,6 +65,8 @@ Account permissions, app review, token expiry and platform limits can affect pub
 ## n8n
 
 Import `automation/n8n-clipdesk.json`. Create an HTTP Header Auth credential with header `Authorization` and value `Bearer YOUR_TOKEN`, then select it on each HTTP Request node. Reveal the token in Clipdesk’s Automation API screen. Set the authorised video URL in the workflow’s Project settings node.
+
+The workflow passed all 13 nodes in an isolated n8n 2.50.7 test on 6 December 2026 using synthetic footage and preview analysis, including the final binary MP4 download. Actual AI processing was independently tested in the packaged Apple Silicon app.
 
 The example imports one source, polls analysis, renders the first suggestion, polls rendering and downloads the MP4. It uses preview-independent AI processing, so install the models first. It stops on a failed job or timeout and does not schedule live publication.
 
