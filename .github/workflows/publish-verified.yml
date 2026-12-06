@@ -1,0 +1,52 @@
+name: Publish verified Clipdesk installers
+on:
+  workflow_run:
+    workflows: ["Build Clipdesk for Mac"]
+    types: [completed]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify both installers and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="build-${BUILD_SHA:0:12}"
+          gh release view "$tag" --json assets > release.json
+          python - <<'PY'
+          import json
+          assets={a['name'] for a in json.load(open('release.json'))['assets']}
+          required={'Clipdesk-2.0-arm64.dmg','Clipdesk-2.0-x86_64.dmg','SHA256SUMS-arm64.txt','SHA256SUMS-x86_64.txt'}
+          assert required <= assets, f'Missing assets: {required-assets}'
+          PY
+          mkdir verify
+          gh release download "$tag" --dir verify --pattern '*.dmg' --pattern 'SHA256SUMS-*.txt'
+          cd verify
+          for sums in SHA256SUMS-*.txt; do
+            awk '/\\.dmg$/ {print}' "$sums" | sha256sum --check --strict
+          done
+          cd ..
+          cat > notes.md <<'NOTES'
+          Standalone Mac clipping studio with dark UI, project thumbnails, full-frame portrait crop controls, animated phrase captions, exact rendered previews, and analytics from recorded publishing outcomes.
+
+          Apple Silicon (M1 and later): choose Clipdesk-2.0-arm64.dmg, tested on macOS 26. Intel: choose Clipdesk-2.0-x86_64.dmg, tested on macOS 15. Quit Clipdesk, drag the new app into Applications and replace the old copy. Existing models and projects remain in the separate Application Support folder.
+
+          First installation: download the three pretrained models in AI & connections (about 4.3 GB), or import all four offline model ZIPs from the models release.
+
+          Both Mac builds passed packaged-engine startup, authenticated API, captioned rendering, playback and deletion checks. The ARM build additionally exercises real model installation, transcription, clip/copy generation and captioned export. Installer download checksums were verified before publication.
+
+          Caption animation uses phrase timing; precise word alignment and automatic subject tracking are not included. Render preview generates an actual export retained in the library. Analytics use recorded outcomes, not automatic social-account sync. Copy language is independently selectable as English or Hindi, with unrequested Arabic-script rejection.
+
+          Models are pretrained; no custom training or reach guarantee. Live publishing needs authorised account credentials. This build is not Apple-notarized. Native interactive UI acceptance on an end-user Mac remains necessary.
+          NOTES
+          printf '\nBuild logs: %s\n' "$RUN_URL" >> notes.md
+          gh release edit "$tag" --draft=false --latest --title "Clipdesk 2.0 — Dark studio upgrade" --notes-file notes.md
