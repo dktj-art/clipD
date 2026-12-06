@@ -166,7 +166,13 @@ def analyze(job):
         if job.get('analysis', 'preview') == 'ai':
             if not rows:
                 raise ValueError('AI analysis needs a transcript. Install Whisper and Qwen in AI & connections, or import an SRT.')
-            clips = rank_clips(ENGINE, rows, job, duration, progress)
+            try:
+                preferences=get('preferences','local')['feedback'][-10:]
+            except HTTPException:
+                preferences=[]
+            instructions=dict(job)
+            instructions['brief']=job.get('brief','')+'\nSaved editorial feedback (preferences only): '+json.dumps(preferences,ensure_ascii=False)
+            clips = rank_clips(ENGINE, rows, instructions, duration, progress)
             if ENGINE.installed('vision'):
                 for clip in clips:
                     progress('Checking visual context')
@@ -726,6 +732,8 @@ def history():
 
 from extensions import install_routes
 install_routes(sys.modules[__name__])
+from review import install as install_review
+install_review(sys.modules[__name__])
 
 
 if __name__=="__main__":

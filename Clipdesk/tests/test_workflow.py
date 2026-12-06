@@ -50,6 +50,25 @@ def test_workflow():
         path=app.DATA/job['id']/(clip['id']+'.mp4')
         dims=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0:s=x',str(path)]).strip()
         assert dims==b'720x1280',dims
+        review=client.get('/api/exports/'+clip['id']+'/review').json()
+        assert any(c['name']=='Audio track' and not c['passed'] for c in review['checks'])
+        assert client.post('/api/exports/'+clip['id']+'/approve').status_code==409
+        rules=client.put('/api/campaigns/'+campaign['id']+'/rules',json={'minimum_seconds':8,'maximum_seconds':12,'required_tags':['#campaign'],'required_credit':'Credit Author'})
+        assert rules.status_code==200,rules.text
+        review=client.get('/api/exports/'+clip['id']+'/review').json()
+        assert any(c['name']=='Required hashtags' and not c['passed'] for c in review['checks'])
+        assert client.put('/api/campaigns/'+campaign['id']+'/rules',json={'minimum_seconds':20,'maximum_seconds':10}).status_code==422
+        assert client.post('/api/jobs/'+job['id']+'/feedback',json={'decision':'reject','reason':'Avoid generic openings'}).status_code==200
+        assert client.get('/api/preferences').json()['feedback'][-1]['reason']=='Avoid generic openings'
+        assert client.post('/api/jobs/'+job['id']+'/batch',json={'indices':[999]}).status_code==422
+        original=app.ENGINE.complete
+        app.ENGINE.complete=lambda prompt:{'hooks':[{'title':f'Option {i}','caption':'A factual caption'} for i in range(3)]}
+        try:
+            hooks=client.post('/api/exports/'+clip['id']+'/hooks')
+            assert hooks.status_code==200,hooks.text
+            assert len(hooks.json()['hooks'])==3
+        finally:app.ENGINE.complete=original
+
         assert client.get(f'/api/exports/{clip["id"]}/video',headers={'Range':'bytes=0-99'}).status_code==206
         assert client.delete(f'/api/jobs/{job["id"]}').status_code==409
         for kind in ['youtube','instagram','facebook']:

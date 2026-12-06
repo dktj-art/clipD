@@ -45,7 +45,17 @@ python scripts/smoke-bundle.py dist/Clipdesk.app
 mkdir -p build/dmg
 cp -R dist/Clipdesk.app build/dmg/
 ln -sfn /Applications build/dmg/Applications
-hdiutil create -volname Clipdesk -srcfolder build/dmg -ov -format UDZO "dist/Clipdesk-2.0-$(uname -m).dmg"
+# DiskImages can briefly report Resource busy after native application tests.
+for attempt in 1 2 3 4 5; do
+  if hdiutil create -volname Clipdesk -srcfolder build/dmg -ov -format UDZO "dist/Clipdesk-2.0-$(uname -m).dmg"; then
+    break
+  fi
+  if [ "$attempt" -eq 5 ]; then
+    echo "Disk image creation failed after five attempts" >&2
+    exit 1
+  fi
+  sleep 3
+done
 hdiutil verify "dist/Clipdesk-2.0-$(uname -m).dmg"
 shasum -a 256 dist/*.dmg > dist/SHA256SUMS.txt
 

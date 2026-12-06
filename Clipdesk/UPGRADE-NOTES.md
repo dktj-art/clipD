@@ -16,3 +16,11 @@ Validation: Python compile, JavaScript syntax, actual FFmpeg render, authenticat
 Remaining: subject tracking, precise word alignment, pixel-matched rendered editor preview, visual browser acceptance, platform analytics sync, update installer verification, native regression and notarized distribution.
 
 Apple notarization requires a valid Developer ID Application certificate and Apple notary credentials. Hardening HTTP responses does not confer Apple approval. Do not disable Gatekeeper or strip quarantine as part of installation. Do not claim malware certification or guaranteed views.
+
+## Review workflow update
+
+Ready to post combines playback, post copy, deterministic file/ratio/duration/audio/caption checks and saved campaign rules. Approval is a local editorial decision and becomes stale when export metadata or campaign rules change. Campaign rules can specify duration bounds, required hashtags and credit text. Batch review renders selected suggestions in portrait fill.
+
+Editorial accept/reject feedback is stored locally (last 100 entries); recent feedback is included as data in future selection and hook prompts. It can be cleared in AI & connections. No weights change. Hook Lab asks the installed local model for three transcript-grounded title/caption options, validates the response and lets the user apply a chosen option. Tests use a mocked model for hook-response validation; real hook quality still needs end-user evaluation.
+
+Fixed remaining white backgrounds in publishing-account cards and framing labels. Added bounded disk-image creation retries. These source changes need a new native build before they reach the installed Mac app. Live platform analytics/publishing, subject tracking, exact word alignment and automatic update installation remain separate outstanding work.
