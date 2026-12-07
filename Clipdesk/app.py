@@ -326,9 +326,14 @@ def schedule(stop):
                 post.update(state="verify",error=f"{type(exc).__name__}. Check the platform before re-queueing.")
             with LOCK:
                 current=get("post",post["id"])
-                current.update({key:post[key] for key in ("state","url","privacy","error") if key in post})
+                current.update({key:post[key] for key in ("state","url","privacy","error","platform_media_id") if key in post})
                 put("post",current)
         stop.wait(1)
+
+
+def metrics_worker(stop):
+    from metrics import sync_loop
+    sync_loop(sys.modules[__name__],stop)
 
 
 @asynccontextmanager
@@ -346,11 +351,14 @@ async def lifespan(app):
                 item["state"]="queued"
                 put(kind,item)
     for post in all_items("post"):
+        if post["state"]=="deleting":
+            post.update(state="verify_delete",delete_error="Restart during deletion. Check the platform before taking further action.")
+            put("post",post)
         if post["state"]=="publishing":
             post.update(state="verify",error="Restart during publication. Verify the platform.")
             put("post",post)
     stop = threading.Event()
-    for worker in (work,schedule):
+    for worker in (work,schedule,metrics_worker):
         threading.Thread(target=worker,args=(stop,),daemon=True).start()
     yield
     stop.set()
@@ -661,7 +669,7 @@ def queue_post(body: Post):
         if get("export",body.export)["state"]!="ready":
             raise HTTPException(409,"Wait for the clip to render")
         posts=all_items("post")
-        active=[p for p in posts if p["platform"]==body.platform and p["state"]!="canceled" and p["mode"]==body.mode]
+        active=[p for p in posts if p["platform"]==body.platform and p["state"] not in ("canceled","deleted") and p["mode"]==body.mode]
         if any(p["export"]==body.export for p in active):
             raise HTTPException(409,"This export is already in the queue for that platform")
         now=datetime.now(ZONE)
@@ -743,6 +751,8 @@ from extensions import install_routes
 install_routes(sys.modules[__name__])
 from review import install as install_review
 install_review(sys.modules[__name__])
+from metrics import install as install_metrics
+install_metrics(sys.modules[__name__])
 
 
 if __name__=="__main__":

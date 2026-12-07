@@ -17,3 +17,5 @@ label{color:var(--ink)}.dropzone,.suggestion,.campaign-card{background:var(--pan
 .connection{background:var(--panel);color:var(--ink)}.connection h3,.layout-pills span{color:var(--ink)}
 
 .sidebar{overflow-y:auto;overscroll-behavior:contain}.sidebar nav{flex-shrink:0}.sidebar-bottom{flex-shrink:0}
+
+.analytics-chart{display:block;width:100%;min-height:180px;max-height:340px;margin-top:16px}.chart-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px}.chart-legend span{max-width:260px;overflow-wrap:anywhere}.chart-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}.schedule-row .row-actions{flex-wrap:wrap}

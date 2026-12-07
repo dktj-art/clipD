@@ -72,6 +72,7 @@ def youtube(post,path):
                           json.dumps(meta).encode(),headers|{"Content-Type":"application/json","X-Upload-Content-Type":"video/mp4",
                           "X-Upload-Content-Length":str(path.stat().st_size)})
     result=stream(response["Location"],path,"PUT",headers|{"Content-Type":"video/mp4"},"www.googleapis.com")
+    post['platform_media_id']=result['id']
     return f"https://www.youtube.com/watch?v={result['id']}",result.get("status",{}).get("privacyStatus","unknown")
 
 
@@ -99,6 +100,7 @@ def instagram(post,path):
     else:
         raise RuntimeError("Meta video processing timed out")
     published,_=request(f"{base}/{account}/media_publish",urlencode(dict(creation_id=box["id"])).encode(),headers)
+    post['platform_media_id']=published.get('id','')
     return f"https://www.instagram.com/reel/" if not published.get("id") else permalink(base,published["id"],headers), "public"
 
 
@@ -123,4 +125,5 @@ def facebook(post, path):
         'file_size': str(path.stat().st_size), 'Content-Type': 'application/octet-stream'}, 'rupload.facebook.com')
     request(f'{base}/{page}/video_reels', urlencode({'upload_phase': 'finish', 'video_id': started['video_id'],
         'video_state': 'PUBLISHED', 'title': post['title'], 'description': post['description']}).encode(), headers)
+    post['platform_media_id']=started['video_id']
     return f'https://www.facebook.com/reel/{started["video_id"]}', 'public'

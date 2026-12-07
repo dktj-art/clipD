@@ -28,3 +28,13 @@ Fixed remaining white backgrounds in publishing-account cards and framing labels
 ## Update asset consistency fix
 
 Fresh private browser session on each desktop launch; content-versioned CSS/JavaScript URLs; no-store headers on app UI and API responses; visible content-derived UI build ID. This addresses cached old assets surviving app replacement. Projects, models, database and encrypted credentials remain in Application Support. Added a Ready to post navigation entry and Batch shortcut on ready project rows. Native interactive visual validation remains necessary; tests cover generated HTML, asset headers, thumbnails, render checks and API workflows.
+
+## Results sync, publishing deletion and Analytics graphs
+
+Automatic results sync runs hourly per posted live entry while the app is open, with a manual Sync results button. New posts retain platform media IDs. Older Instagram entries can resolve their permalink against the connected account’s latest 100 media objects. Instagram maps views/likes/comments/shares/saved; YouTube maps viewCount/likeCount/commentCount; Facebook Reels maps blue_reels_play_count (starts excluding replays). Missing or unavailable metrics stay unknown or retain their prior value. Payment and campaign-submission status remain manual. API errors preserve records and indicate token/permission issues. Actual account sync is not yet live-tested. Instagram requires insights permissions; YouTube may need a read-capable OAuth grant.
+
+A typed DELETE confirmation requests permanent live-post deletion through the connected account, then removes the row from the active queue only on platform confirmation. Historic metrics and source clips are retained. Uncertain deletion remains visible as verify_delete, including after app restart. The user can resolve it after checking the live platform. Instagram Facebook Login deletion requires instagram_manage_contents; YouTube deletion needs a delete-capable OAuth scope. No real social posts were deleted during tests.
+
+Ready to post now focuses on unqueued/unpublished exports, with review/approval/scheduling controls. Clip library remains the full file collection. Analytics adds per-post cumulative view lines (last 200 observed snapshots per series, top 5), top-post rankings, and average current views by posting hour in IST. Posting-hour comparisons are descriptive, not causal recommendations; post age and platform view definitions differ.
+
+Tests: mocked platform metric/deletion responses, unknown values, preserved payout/history, permission failures, delete confirmation and recovery, simulated-post protection, dashboard renderers and existing authenticated render workflow. Native build and end-user visual/account checks remain required.

@@ -1,8 +1,5 @@
 name: Publish verified Clipdesk installers
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/publish-verified.yml']
   workflow_run:
     workflows: ["Build Clipdesk for Mac"]
     types: [completed]
@@ -11,7 +8,7 @@ permissions:
   actions: read
 jobs:
   publish:
-    if: github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Verify both installers and publish
@@ -44,7 +41,7 @@ jobs:
           done
           cd ..
           cat > notes.md <<'NOTES'
-          Standalone Mac clipping studio with dark UI, project thumbnails, full-frame portrait crop controls, animated phrase captions, exact rendered previews, and analytics from recorded publishing outcomes.
+          Standalone Mac clipping studio with dark UI, project thumbnails, full-frame portrait crop controls, animated phrase captions, exact rendered previews, and hourly available-results syncing, guarded live-post deletion, and Analytics line graphs.
 
           Apple Silicon (M1 and later): choose Clipdesk-2.0-arm64.dmg, tested on macOS 26. Intel: choose Clipdesk-2.0-x86_64.dmg, tested on macOS 15. Quit Clipdesk, drag the new app into Applications and replace the old copy. Existing models and projects remain in the separate Application Support folder.
 
@@ -52,9 +49,9 @@ jobs:
 
           Both Mac builds passed packaged-engine startup, authenticated API, captioned rendering, playback and deletion checks. The ARM build additionally exercises real model installation, transcription, clip/copy generation and captioned export. Installer download checksums were verified before publication.
 
-          Caption animation uses phrase timing; precise word alignment and automatic subject tracking are not included. Render preview generates an actual export retained in the library. Analytics use recorded outcomes, not automatic social-account sync. Copy language is independently selectable as English or Hindi, with unrequested Arabic-script rejection.
+          Caption animation uses phrase timing; precise word alignment and automatic subject tracking are not included. Render preview generates an actual export retained in the library. Available platform metrics sync hourly while the app is open and can be synced manually. Insights/read/delete permissions may need to be granted separately from upload permission. Unknown metrics are not replaced with invented zeros. Payments and campaign outcomes remain manual. Live deletion requires typed confirmation; historic metrics remain, and uncertain deletion requires platform verification. Copy language is independently selectable as English or Hindi, with unrequested Arabic-script rejection.
 
           Models are pretrained; no custom training or reach guarantee. Live publishing needs authorised account credentials. This build is not Apple-notarized. Native interactive UI acceptance on an end-user Mac remains necessary.
           NOTES
           printf '\nBuild logs: %s\n' "$RUN_URL" >> notes.md
-          gh release edit "$tag" --draft=false --latest --title "Clipdesk 2.0 — Dark studio upgrade" --notes-file notes.md
+          gh release edit "$tag" --draft=false --latest --title "Clipdesk 2.0 — Results sync and publishing analytics" --notes-file notes.md
