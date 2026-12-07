@@ -57,6 +57,8 @@ try:
     else: raise RuntimeError('Packaged app did not start its service')
     state=api('/api/state')
     assert state['ui_build']==api('/api/health')['ui_build']
+    assert 'growth' in state and state['growth']['settings']['discovery_enabled'] is False
+    assert api('/api/growth')['accounts'] == state['growth']['accounts']
     with urlopen(base+'/',timeout=30) as response:
         html=response.read().decode()
         assert response.headers['Cache-Control']=='no-store, max-age=0'
@@ -68,6 +70,8 @@ try:
         assert response.headers['Cache-Control']=='no-store, max-age=0'
         assert 'function analytics()' in js and 'function readyReview(' in js
         assert '/thumbnail' in js and 'function hookLab(' in js
+    assert 'Trend Autopilot' in html and 'Growth & monetisation' in html
+    print('PASS: growth/discovery endpoints and navigation bundled.')
     print('PASS: versioned UI assets, no-cache policy, Analytics, thumbnails and review entry points bundled.')
     with tempfile.TemporaryDirectory(prefix='clipdesk-bundle-test-') as tmp:
         fixture=Path(tmp)/'sample.mp4'

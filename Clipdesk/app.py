@@ -338,6 +338,11 @@ def metrics_worker(stop):
     sync_loop(sys.modules[__name__],stop)
 
 
+def growth_worker(stop):
+    from growth import loop
+    loop(sys.modules[__name__], stop)
+
+
 @asynccontextmanager
 async def lifespan(app):
     if not all_items("template"):
@@ -360,7 +365,7 @@ async def lifespan(app):
             post.update(state="verify",error="Restart during publication. Verify the platform.")
             put("post",post)
     stop = threading.Event()
-    for worker in (work,schedule,metrics_worker):
+    for worker in (work,schedule,metrics_worker,growth_worker):
         threading.Thread(target=worker,args=(stop,),daemon=True).start()
     yield
     stop.set()
@@ -430,7 +435,7 @@ def css():
 @app.get("/api/state")
 def state():
     return {kind+"s":all_items(kind) for kind in ("job","template","export","post","campaign")} | {
-        "ui_build":UI_BUILD, "settings":get("settings","local"), "models":ENGINE.status(), "caption_styles":CAPTIONS, "layouts":LAYOUTS,
+        "growth":__import__("growth").snapshot(sys.modules[__name__]), "ui_build":UI_BUILD, "settings":get("settings","local"), "models":ENGINE.status(), "caption_styles":CAPTIONS, "layouts":LAYOUTS,
         "checks":{"ffmpeg":bool(shutil.which("ffmpeg") and shutil.which("ffprobe")), "whisper":bool(os.getenv("WHISPER_MODEL") or ENGINE.installed("whisper")), "llama":bool(shutil.which("llama-server")), "qwen":ENGINE.installed("qwen"), "live":platforms.connections()},
     }
 
@@ -755,6 +760,8 @@ from review import install as install_review
 install_review(sys.modules[__name__])
 from metrics import install as install_metrics
 install_metrics(sys.modules[__name__])
+from growth import install as install_growth
+install_growth(sys.modules[__name__])
 
 
 if __name__=="__main__":
