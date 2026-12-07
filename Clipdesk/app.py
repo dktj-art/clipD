@@ -269,7 +269,7 @@ def render(item):
             output = "[v]"
         run(args + ["-filter_complex_threads","1","-filter_complex",graph,"-map",output,"-map","0:a?",
                     "-t",str(end-start),"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",
-                    "-c:a","aac","-movflags","+faststart",f"{out}.mp4"], folder)
+                    "-g","60","-keyint_min","60","-sc_threshold","0","-c:a","aac","-ar","48000","-ac","2","-b:a","192k","-movflags","+faststart",f"{out}.mp4"], folder)
         item["state"] = "ready"
     except Exception as exc:
         item.update(state="failed",error=str(exc))
@@ -323,10 +323,12 @@ def schedule(stop):
                     url, privacy=sender(post,DATA/item["job"]/(item["id"]+".mp4"))
                     post.update(state="posted",url=url,privacy=privacy)
             except Exception as exc:
-                post.update(state="verify",error=f"{type(exc).__name__}. Check the platform before re-queueing.")
+                detail=str(exc) if isinstance(exc,platforms.PlatformError) else type(exc).__name__
+                stage=post.get('publish_stage','Platform request')
+                post.update(state="verify",error=f"{stage}: {detail}. Check the platform before re-queueing.")
             with LOCK:
                 current=get("post",post["id"])
-                current.update({key:post[key] for key in ("state","url","privacy","error","platform_media_id") if key in post})
+                current.update({key:post[key] for key in ("state","url","privacy","error","platform_media_id","publish_stage") if key in post})
                 put("post",current)
         stop.wait(1)
 

@@ -78,7 +78,7 @@ def sync_one(core,ident):
         try:
             media,values=read_metrics(post)
         except Exception as exc:
-            message=f'HTTP {exc.code}: check token expiry, account access and insights permissions.' if isinstance(exc,HTTPError) else str(exc) if isinstance(exc,ValueError) else 'Platform results request failed. Check the connection and retry.'
+            message=f'HTTP {exc.code}: check token expiry, account access and insights permissions.' if isinstance(exc,HTTPError) else str(exc) if isinstance(exc,(ValueError,platforms.PlatformError)) else 'Platform results request failed. Check the connection and retry.'
             with core.LOCK:
                 current=core.get('post',ident)
                 if current['state']=='posted':

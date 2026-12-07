@@ -82,6 +82,12 @@ def install_routes(core):
             core.platforms.configure(values)
         return {'deleted':True}
 
+    @app.post('/api/connections/facebook/check')
+    def check_facebook_connection():
+        try:return core.platforms.check_facebook()
+        except core.platforms.PlatformError as exc:raise HTTPException(422,str(exc)) from None
+        except Exception:raise HTTPException(503,'Facebook connection check failed. Check network access and retry.') from None
+
     @app.get('/api/automation')
     def automation():
         return {'base_url':'http://127.0.0.1:8765/api', 'token':core.TOKEN,
